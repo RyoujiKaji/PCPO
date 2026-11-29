@@ -1,12 +1,12 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: apartmentrentals
+  name: apartmentrentals-strong
   namespace: app
   labels:
     app: apartmentrentals
 spec:
-  replicas: 2   # РЕПЛИКАЦИЯ — ключевое требование задания
+  replicas: 2
   selector:
     matchLabels:
       app: apartmentrentals
@@ -17,8 +17,8 @@ spec:
     spec:
       containers:
       - name: apartmentrentals
-        image: apartmentrentals:latest
-        imagePullPolicy: Never   # ОБЯЗАТЕЛЬНО для локальных образов minikube
+        image: pcpo-apartmentrentals:latest
+        imagePullPolicy: Never
         ports:
         - containerPort: 8080
         env:
@@ -28,6 +28,51 @@ spec:
           value: "Development"
         - name: ConnectionStrings__MongoDB
           value: "mongodb://mongodb:27017/ApartmentRentals"
+        resources:
+          requests:
+            cpu: "200m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m" # Сильный под
+            memory: "512Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: apartmentrentals-weak
+  namespace: app
+  labels:
+    app: apartmentrentals
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: apartmentrentals
+  template:
+    metadata:
+      labels:
+        app: apartmentrentals
+    spec:
+      containers:
+      - name: apartmentrentals
+        image: pcpo-apartmentrentals:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8080
+        env:
+        - name: ASPNETCORE_URLS
+          value: "http://+:8080"
+        - name: ASPNETCORE_ENVIRONMENT
+          value: "Development"
+        - name: ConnectionStrings__MongoDB
+          value: "mongodb://mongodb:27017/ApartmentRentals"
+        resources:
+          requests:
+            cpu: "50m"
+            memory: "64Mi"
+          limits:
+            cpu: "100m" # Слабый под 
+            memory: "128Mi"
 ---
 apiVersion: v1
 kind: Service
@@ -37,9 +82,10 @@ metadata:
   labels:
     app: apartmentrentals
 spec:
+  clusterIP: None
   selector:
-    app: apartmentrentals
+    app: apartmentrentals # Объединяет поды
   ports:
-    - name: http
-      port: 8080
-      targetPort: 8080
+  - name: http
+    port: 8080
+    targetPort: 8080

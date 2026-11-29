@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: user-services
-        image: user_services:latest
+        image: pcpo-user_services:latest
         imagePullPolicy: Never
         ports:
         - containerPort: 8080

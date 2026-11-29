@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: apigateway
-        image: apigateway:latest
+        image: pcpo-apigateway:latest
         imagePullPolicy: Never
         ports:
         - containerPort: 8080
@@ -35,7 +35,7 @@ metadata:
   labels:
     app: apartmentrentals
 spec:
-  type: NodePort   # Для доступа извне
+  type: NodePort # Для доступа снаружи
   selector:
     app: apigateway
   ports:

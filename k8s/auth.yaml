@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
       - name: auth
-        image: auth:latest
+        image: pcpo-auth:latest
         imagePullPolicy: Never
         ports:
         - containerPort: 8080

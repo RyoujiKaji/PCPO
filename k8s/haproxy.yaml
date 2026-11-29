@@ -1,0 +1,88 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: haproxy-config
+  namespace: app
+data:
+  haproxy.cfg: |
+    global
+        log stdout format raw local0
+        maxconn 1024
+
+    defaults
+        log     global
+        mode    http
+        option  httplog
+        timeout connect 5s
+        timeout client  30s
+        timeout server  30s
+
+    # Страница статистики
+    listen stats
+        bind *:8404
+        stats enable
+        stats uri /stats
+        stats refresh 5s
+
+    frontend apartment_front
+        bind *:80
+        http-response add-header X-Proxied-By HAProxy-LB 
+        default_backend apartment_back
+
+    backend apartment_back
+        # алгоритм балансировки
+        balance source  
+        
+        # поиск подов сервиса apartmentrentals через внутренний DNS Kubernetes
+        server-template apt- 4 apartmentrentals.app.svc.cluster.local:8080 check resolvers dns init-addr none
+
+    resolvers dns
+        nameserver kube-dns kube-dns.kube-system.svc.cluster.local:53
+        accepted_payload_size 8192
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: haproxy-lb
+  namespace: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: haproxy-lb
+  template:
+    metadata:
+      labels:
+        app: haproxy-lb
+    spec:
+      containers:
+      - name: haproxy
+        image: haproxy:2.8-alpine
+        ports:
+        - containerPort: 80
+        - containerPort: 8404
+        volumeMounts:
+        - name: config
+          mountPath: /usr/local/etc/haproxy/haproxy.cfg
+          subPath: haproxy.cfg
+          readOnly: true
+      volumes:
+      - name: config
+        configMap:
+          name: haproxy-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: haproxy-lb
+  namespace: app
+spec:
+  selector:
+    app: haproxy-lb
+  ports:
+  - name: http
+    port: 80
+    targetPort: 80
+  - name: stats
+    port: 8404
+    targetPort: 8404
