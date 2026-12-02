@@ -1,0 +1,109 @@
+@startuml componentDiagram
+title Диаграмма компонентов ApartmentRentals System
+
+' ===== СТИЛИ =====
+skinparam componentStyle rectangle
+skinparam interfaceStyle lollipop
+skinparam shadowing false
+skinparam linetype polyline
+skinparam nodesep 35
+skinparam ranksep 45
+skinparam component {
+    BackgroundColor<<gateway>> #E8F5E9
+    BorderColor<<gateway>> #2E7D32
+    BackgroundColor<<web service>> #E3F2FD
+    BorderColor<<web service>> #1565C0
+    BackgroundColor<<web UI>> #FCE4EC
+    BorderColor<<web UI>> #C2185B
+    BackgroundColor<<monitoring>> #F3E5F5
+    BorderColor<<monitoring>> #7B1FA2
+}
+skinparam database {
+    BackgroundColor #E0F2F1
+    BorderColor #00695C
+}
+skinparam queue {
+    BackgroundColor #FFF8E1
+    BorderColor #F9A825
+}
+
+component "Client App" <<web UI>> as clientapp
+component "Grafana" <<monitoring>> as grafana
+component "ApiGateway\n(Ocelot)" <<gateway>> as apigateway
+component "Prometheus" <<monitoring>> as prometheus
+component "AuthService" <<web service>> as auth
+component "UserService" <<web service>> as userservice
+component "HAProxy LB" <<gateway>> as haproxy
+component "ApartmentRentals" <<web service>> as apartmentrentals
+database "MongoDB\n(AuthStore)" <<database>> as mongoauth
+database "MongoDB\n(ApartmentRentals\nUsers)" <<database>> as mongousers
+database "MongoDB\n(SpaceStore\nDatabase)" <<database>> as mongoapt
+database "Redis Cache" <<cache>> as redis
+queue "Apache Kafka" <<message broker>> as kafka
+
+() "Gateway API (/api, /graphql, /Auth)" as gatewayapi
+() "Auth API (/Auth)" as authapi
+() "User GraphQL API (/graphql/User)" as userapi
+() "HAProxy REST Ingress\n(/api/*)" as haproxyrestin
+() "HAProxy GraphQL Ingress\n(/graphql)" as haproxygraphqlin
+() "Apartment REST API\n(/api/Tenant, /api/Landlord,\n/api/RentalContract, /api/Space)" as aptrestapi
+() "Apartment GraphQL API\n(/graphql)" as aptgraphqlapi
+() "topic prod-orders" as objectregevent
+() "topic user-service-order" as userrespevent
+() "AuthStore DB" as mongoauthi
+() "ApartmentRentalsUsers DB" as mongousersi
+() "SpaceStore DB" as mongoapti
+() "Cache Store" as redisi
+() "Auth Metrics API\n(/metrics)" as authmetricsapi
+() "User Metrics API\n(/metrics)" as usermetricsapi
+() "Apartment Metrics API\n(/metrics)" as aptmetricsapi
+() "Prometheus API (/api/v1)" as promapi
+
+clientapp -down.> gatewayapi : HTTP :5001
+gatewayapi -down- apigateway
+grafana -down.> promapi : HTTP :9090
+promapi -down- prometheus
+apigateway -down.> authapi : HTTP :8080
+authapi -down- auth
+apigateway -down.> userapi : HTTP :8080
+userapi -down- userservice
+apigateway -down.> haproxyrestin : HTTP :80
+haproxyrestin -down- haproxy
+apigateway -down.> haproxygraphqlin : HTTP :80
+haproxygraphqlin -down- haproxy
+haproxy -down.> aptrestapi : HTTP :8080
+aptrestapi -down- apartmentrentals
+haproxy -down.> aptgraphqlapi : HTTP :8080
+aptgraphqlapi -down- apartmentrentals
+prometheus -down.> authmetricsapi : HTTP :8080
+authmetricsapi -down- auth
+prometheus -down.> usermetricsapi : HTTP :8080
+usermetricsapi -down- userservice
+prometheus -down.> aptmetricsapi : HTTP :8080
+aptmetricsapi -down- apartmentrentals
+auth -down.> mongoauthi : MongoDB Wire :27017
+mongoauthi -down- mongoauth
+userservice -down.> mongousersi : MongoDB Wire :27017
+mongousersi -down- mongousers
+apartmentrentals -down.> mongoapti : MongoDB Wire :27017
+mongoapti -down- mongoapt
+userservice -down.> redisi : RESP :6379
+apartmentrentals -down.> redisi : RESP :6379
+redisi -down- redis
+apartmentrentals -down.> objectregevent : Kafka Protocol :9092
+objectregevent -down- kafka
+userservice -down.> objectregevent : Kafka Protocol :9092
+userservice -down.> userrespevent : Kafka Protocol :9092
+userrespevent -down- kafka
+apartmentrentals -down.> userrespevent : Kafka Protocol :9092
+
+clientapp -[hidden]right- grafana
+apigateway -[hidden]right- prometheus
+auth -[hidden]right- userservice
+userservice -[hidden]right- haproxy
+mongoauth -[hidden]right- mongousers
+mongousers -[hidden]right- mongoapt
+mongoapt -[hidden]right- redis
+redis -[hidden]right- kafka
+
+@enduml
