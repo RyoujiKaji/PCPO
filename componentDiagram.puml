@@ -1,7 +1,6 @@
 @startuml componentDiagram
 title Диаграмма компонентов ApartmentRentals System
 
-' ===== СТИЛИ =====
 skinparam componentStyle rectangle
 skinparam interfaceStyle lollipop
 skinparam shadowing false
@@ -17,6 +16,8 @@ skinparam component {
     BorderColor<<web UI>> #C2185B
     BackgroundColor<<monitoring>> #F3E5F5
     BorderColor<<monitoring>> #7B1FA2
+    BackgroundColor<<data store>> #E0F2F1
+    BorderColor<<data store>> #00695C
 }
 skinparam database {
     BackgroundColor #E0F2F1
@@ -35,9 +36,11 @@ component "AuthService" <<web service>> as auth
 component "UserService" <<web service>> as userservice
 component "HAProxy LB" <<gateway>> as haproxy
 component "ApartmentRentals" <<web service>> as apartmentrentals
-database "MongoDB\n(AuthStore)" <<database>> as mongoauth
-database "MongoDB\n(ApartmentRentals\nUsers)" <<database>> as mongousers
-database "MongoDB\n(SpaceStore\nDatabase)" <<database>> as mongoapt
+database "MongoDB" <<database>> as mongodb {
+    component "AuthStore\n(collection)" <<data store>> as mongoauth
+    component "ApartmentRentalsUsers\n(collection)" <<data store>> as mongousers
+    component "SpaceStore\n(collection)" <<data store>> as mongoapt
+}
 database "Redis Cache" <<cache>> as redis
 queue "Apache Kafka" <<message broker>> as kafka
 
@@ -50,9 +53,9 @@ queue "Apache Kafka" <<message broker>> as kafka
 () "Apartment GraphQL API\n(/graphql)" as aptgraphqlapi
 () "topic prod-orders" as objectregevent
 () "topic user-service-order" as userrespevent
-() "AuthStore DB" as mongoauthi
-() "ApartmentRentalsUsers DB" as mongousersi
-() "SpaceStore DB" as mongoapti
+() "AuthStore" as mongoauthi
+() "ApartmentRentalsUsers" as mongousersi
+() "SpaceStore" as mongoapti
 () "Cache Store" as redisi
 () "Auth Metrics API\n(/metrics)" as authmetricsapi
 () "User Metrics API\n(/metrics)" as usermetricsapi
@@ -87,6 +90,8 @@ userservice -down.> mongousersi : MongoDB Wire :27017
 mongousersi -down- mongousers
 apartmentrentals -down.> mongoapti : MongoDB Wire :27017
 mongoapti -down- mongoapt
+mongoauth -[hidden]right- mongousers
+mongousers -[hidden]right- mongoapt
 userservice -down.> redisi : RESP :6379
 apartmentrentals -down.> redisi : RESP :6379
 redisi -down- redis
@@ -101,9 +106,6 @@ clientapp -[hidden]right- grafana
 apigateway -[hidden]right- prometheus
 auth -[hidden]right- userservice
 userservice -[hidden]right- haproxy
-mongoauth -[hidden]right- mongousers
-mongousers -[hidden]right- mongoapt
-mongoapt -[hidden]right- redis
 redis -[hidden]right- kafka
 
 @enduml
