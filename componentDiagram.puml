@@ -1,7 +1,6 @@
 @startuml componentDiagram
 title Диаграмма компонентов ApartmentRentals System
 
-skinparam componentStyle rectangle
 skinparam interfaceStyle lollipop
 skinparam shadowing false
 skinparam linetype polyline
